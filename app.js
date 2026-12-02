@@ -1,4 +1,5 @@
 const STORAGE_KEY = "cb1v1cup-predictions-v1";
+const KNOCKOUT_STORAGE_KEY = "cb1v1cup-knockout-v1";
 const VIEWS = ["inicio", "grupos", "finales", "calculadora", "enfrentamientos", "equipos"];
 const PAGE_TITLES = {
   inicio: "Inicio",
@@ -18,14 +19,17 @@ const SMALL_CAPS = {
 
 const ALL_PLAYERS = [];
 const PLAYER_BY_GROUP = {};
+const PLAYER_BY_ID = {};
 const FIXTURES = [];
 const FIXTURES_BY_GROUP = {};
 const FIXTURE_IDS = new Set();
+const KO_MATCH_BY_ID = {};
 
 GROUP_ORDER.forEach((group) => {
   PLAYER_BY_GROUP[group] = GROUPS[group].map((player, index) => {
     const enriched = { ...player, group, seed: index + 1, id: `${group}${index + 1}` };
     ALL_PLAYERS.push(enriched);
+    PLAYER_BY_ID[enriched.id] = enriched;
     return enriched;
   });
   FIXTURES_BY_GROUP[group] = [];
@@ -45,7 +49,14 @@ GROUP_ORDER.forEach((group) => {
   });
 });
 
+KO_ROUNDS.forEach((round) => {
+  round.matches.forEach((match) => {
+    KO_MATCH_BY_ID[match.id] = match;
+  });
+});
+
 let predictions = loadPredictions();
+let knockoutPicks = loadKnockoutPicks();
 let activeGroup = "A";
 let activeFixtureFilter = "all";
 let activeTeamFilter = "all";
@@ -107,6 +118,31 @@ function savePredictions() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(predictions));
   } catch (error) {
     /* el simulador sigue funcionando sin guardado */
+  }
+}
+
+function loadKnockoutPicks() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KNOCKOUT_STORAGE_KEY) || "{}");
+    const clean = {};
+    if (raw && typeof raw === "object") {
+      Object.entries(raw).forEach(([matchId, playerId]) => {
+        if (KO_MATCH_BY_ID[matchId] && PLAYER_BY_ID[playerId]) {
+          clean[matchId] = playerId;
+        }
+      });
+    }
+    return clean;
+  } catch (error) {
+    return {};
+  }
+}
+
+function saveKnockoutPicks() {
+  try {
+    localStorage.setItem(KNOCKOUT_STORAGE_KEY, JSON.stringify(knockoutPicks));
+  } catch (error) {
+    /* la llave sigue funcionando sin guardado */
   }
 }
 
@@ -235,13 +271,48 @@ function renderGroups() {
   }).join("");
 }
 
-function renderBracket(container, { resolveGroups = false, compact = false } = {}) {
+function koMatchSlots(match) {
+  return match.slots || [
+    { type: "winner", ref: match.from[0] },
+    { type: "winner", ref: match.from[1] }
+  ];
+}
+
+function resolveKoSlot(slot, getStandings) {
+  if (slot.type === "group") {
+    return getStandings(slot.group)[slot.pos - 1] || null;
+  }
+  const playerId = knockoutPicks[slot.ref];
+  return playerId ? PLAYER_BY_ID[playerId] || null : null;
+}
+
+function pruneKnockoutPicks(getStandings) {
+  let changed = false;
+  KO_ROUNDS.forEach((round) => {
+    round.matches.forEach((match) => {
+      const pickId = knockoutPicks[match.id];
+      if (!pickId) return;
+      const participants = koMatchSlots(match)
+        .map((slot) => resolveKoSlot(slot, getStandings))
+        .filter(Boolean);
+      if (!participants.some((player) => player.id === pickId)) {
+        delete knockoutPicks[match.id];
+        changed = true;
+      }
+    });
+  });
+  return changed;
+}
+
+function renderBracket(container, { resolveGroups = false, compact = false, interactive = false } = {}) {
   if (!container) return;
   const standingsCache = {};
   const getStandings = (group) => {
     if (!standingsCache[group]) standingsCache[group] = buildStandings(group, true);
     return standingsCache[group];
   };
+
+  if (interactive && pruneKnockoutPicks(getStandings)) saveKnockoutPicks();
 
   const roundMarkup = KO_ROUNDS.map((round, roundIndex) => `
     <section class="bracket-round" data-round="${round.key}">
@@ -252,14 +323,23 @@ function renderBracket(container, { resolveGroups = false, compact = false } = {
       </header>
       <div class="round-matches">
         ${round.matches.map((match) => {
-          const slots = match.slots || [
-            { type: "winner", ref: match.from[0] },
-            { type: "winner", ref: match.from[1] }
-          ];
+          const slots = koMatchSlots(match);
+          const participants = interactive
+            ? slots.map((slot) => resolveKoSlot(slot, getStandings))
+            : [];
+          const canPick = interactive && participants.every(Boolean);
+          const pickId = canPick ? knockoutPicks[match.id] || null : null;
+          const status = !interactive
+            ? "Partido único"
+            : pickId
+              ? "Ganador elegido"
+              : canPick
+                ? "Elige ganador"
+                : "Esperando rival";
           return `
-            <article class="bracket-match" data-match-id="${match.id}">
-              <div class="match-strip"><span>${match.id}</span><span>Partido único</span></div>
-              ${slots.map((slot) => bracketSlotMarkup(slot, resolveGroups, getStandings)).join("")}
+            <article class="bracket-match ${canPick ? "is-interactive" : ""} ${pickId ? "has-winner" : ""}" data-match-id="${match.id}">
+              <div class="match-strip"><span>${match.id}</span><span>${status}</span></div>
+              ${slots.map((slot) => bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive: canPick, pickId, resolveWinners: interactive })).join("")}
             </article>
           `;
         }).join("")}
@@ -276,19 +356,45 @@ function renderBracket(container, { resolveGroups = false, compact = false } = {
   requestAnimationFrame(() => drawBracketLines(container));
 }
 
-function bracketSlotMarkup(slot, resolveGroups, getStandings) {
+function bracketTeamMarkup(player, { rank = null, group = null, interactive = false, pickId = null } = {}) {
+  if (!player) {
+    return `
+      <div class="match-team is-empty">
+        <span class="slot-label">Por definir</span>
+      </div>
+    `;
+  }
+
+  const accent = GROUP_COLORS[player.group];
+  const badge = group || player.group;
+  const isWinner = Boolean(pickId && pickId === player.id);
+  const isOut = Boolean(pickId && !isWinner);
+
+  const content = `
+    ${rank != null ? `<span class="slot-rank">${rank}.º</span>` : ""}
+    ${flag(player.code, player.country)}
+    <span class="slot-name" title="${esc(player.name)}">${esc(player.name)}</span>
+    <span class="slot-group" style="--accent:${accent}" title="Grupo ${player.group}">${badge}</span>
+  `;
+
+  if (!interactive) {
+    return `<div class="match-team">${content}</div>`;
+  }
+
+  return `
+    <div class="match-team is-selectable ${isWinner ? "is-winner" : ""} ${isOut ? "is-out" : ""}" role="button" tabindex="0" data-player-id="${player.id}" aria-pressed="${isWinner}" aria-label="Elegir a ${esc(player.name)} como ganador del partido">
+      ${content}
+      <span class="slot-pick" aria-hidden="true">${isWinner ? "✓" : ""}</span>
+    </div>
+  `;
+}
+
+function bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive = false, pickId = null, resolveWinners = false } = {}) {
   if (slot.type === "group") {
     const accent = GROUP_COLORS[slot.group];
     if (resolveGroups) {
       const player = getStandings(slot.group)[slot.pos - 1];
-      return `
-        <div class="match-team">
-          <span class="slot-rank">${slot.pos}.º</span>
-          ${flag(player.code, player.country)}
-          <span class="slot-name" title="${esc(player.name)}">${esc(player.name)}</span>
-          <span class="slot-group" style="--accent:${accent}" title="Grupo ${slot.group}">${slot.group}</span>
-        </div>
-      `;
+      return bracketTeamMarkup(player, { rank: slot.pos, group: slot.group, interactive, pickId });
     }
     return `
       <div class="match-team has-tooltip" data-group-tooltip="${slot.group}" tabindex="0" role="button" aria-label="Ver datos del Grupo ${slot.group}">
@@ -298,6 +404,11 @@ function bracketSlotMarkup(slot, resolveGroups, getStandings) {
         <span class="slot-hint">?</span>
       </div>
     `;
+  }
+
+  if (resolveWinners) {
+    const player = resolveKoSlot(slot, getStandings);
+    if (player) return bracketTeamMarkup(player, { interactive, pickId });
   }
 
   return `
@@ -505,17 +616,48 @@ function renderCalcStandings() {
   container.innerHTML = tableMarkup(buildStandings(activeGroup, true), activeGroup, true);
 }
 
+function renderCalcChampion() {
+  const container = $("#calcChampion");
+  if (!container) return;
+  const championId = knockoutPicks.F1;
+  const champion = championId ? PLAYER_BY_ID[championId] : null;
+
+  if (!champion) {
+    container.hidden = true;
+    container.innerHTML = "";
+    return;
+  }
+
+  container.hidden = false;
+  container.style.setProperty("--accent", GROUP_COLORS[champion.group]);
+  container.innerHTML = `
+    <span class="champ-mark">1º</span>
+    <div class="champ-info">
+      <span class="champ-kicker">Campeón proyectado</span>
+      <strong>${esc(champion.name)}</strong>
+      <span class="champ-country">${flag(champion.code, champion.country)} ${esc(champion.country)} · Grupo ${champion.group}</span>
+    </div>
+    <span class="champ-badge">Campeón</span>
+  `;
+}
+
 function renderProjectedBracket() {
   const container = $("#calcBracket");
   const note = $("#projNote");
   if (!container) return;
-  renderBracket(container, { resolveGroups: true, compact: true });
+  renderBracket(container, { resolveGroups: true, compact: true, interactive: true });
+  renderCalcChampion();
 
   if (note) {
     const done = Object.keys(predictions).length;
-    note.textContent = done
-      ? `${done} de 48 marcadores · proyección con tus resultados.`
-      : "Completa los grupos para ver los cruces con nombres.";
+    const champion = knockoutPicks.F1 ? PLAYER_BY_ID[knockoutPicks.F1] : null;
+    if (champion) {
+      note.textContent = `${done} de 48 marcadores · campeón: ${champion.name}.`;
+    } else if (done) {
+      note.textContent = `${done} de 48 marcadores · haz clic en un jugador para avanzarlo de ronda.`;
+    } else {
+      note.textContent = "Completa los grupos y haz clic en cada cruce para elegir al ganador.";
+    }
   }
 }
 
@@ -750,9 +892,26 @@ function setupTooltips() {
   });
 }
 
+function chooseCalcWinner(team) {
+  const bracket = $("#calcBracket");
+  if (!bracket || !bracket.contains(team)) return;
+  const match = team.closest(".bracket-match");
+  if (!match) return;
+  const matchId = match.dataset.matchId;
+  const playerId = team.dataset.playerId;
+  if (!matchId || !playerId) return;
+
+  if (knockoutPicks[matchId] === playerId) delete knockoutPicks[matchId];
+  else knockoutPicks[matchId] = playerId;
+
+  saveKnockoutPicks();
+  renderProjectedBracket();
+}
+
 function setupCalculator() {
   const tabs = $("#calcTabs");
   const matches = $("#calcMatches");
+  const bracket = $("#calcBracket");
   const simulate = $("#simulateGroup");
   const clear = $("#clearPredictions");
 
@@ -760,6 +919,21 @@ function setupCalculator() {
     tabs.addEventListener("click", (event) => {
       const tab = event.target.closest(".calc-tab");
       if (tab) selectCalcGroup(tab.dataset.group);
+    });
+  }
+
+  if (bracket) {
+    bracket.addEventListener("click", (event) => {
+      const team = event.target.closest(".match-team[data-player-id]");
+      if (team) chooseCalcWinner(team);
+    });
+
+    bracket.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const team = event.target.closest(".match-team[data-player-id]");
+      if (!team) return;
+      event.preventDefault();
+      chooseCalcWinner(team);
     });
   }
 
@@ -813,7 +987,9 @@ function setupCalculator() {
   if (clear) {
     clear.addEventListener("click", () => {
       predictions = {};
+      knockoutPicks = {};
       savePredictions();
+      saveKnockoutPicks();
       renderCalcPanel();
       updateCalcTabProgress();
       renderProjectedBracket();

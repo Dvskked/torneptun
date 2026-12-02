@@ -243,7 +243,7 @@
             <div>
               <span class="eyebrow">Simulador</span>
               <h1>Calculadora</h1>
-              <p>Escribe cómo crees que terminará cada partido. La tabla, los puntos y la llave se actualizan al instante. Tus pronósticos se guardan en este dispositivo.</p>
+              <p>Escribe cómo crees que terminará cada partido. La tabla, los puntos y la llave se actualizan al instante. Después, haz clic en los cruces para elegir a los ganadores hasta la final. Tus pronósticos se guardan en este dispositivo.</p>
             </div>
             <div class="save-note"><span class="status-dot"></span> Guardado local</div>
           </header>
@@ -275,12 +275,13 @@
           <section class="projection-block">
             <div class="section-heading">
               <div><span class="eyebrow">Proyección</span><h2>Tu llave <em>hasta la final.</em></h2></div>
-              <p id="projNote">Completa los grupos para ver los cruces con nombres.</p>
+              <p id="projNote">Completa los grupos y haz clic en cada cruce para elegir al ganador.</p>
             </div>
             <div class="bracket-scroll">
               <div class="bracket bracket--compact" id="calcBracket"></div>
             </div>
-            <p class="page-tip">Los cruces de cuartos en adelante muestran el ganador del partido anterior. El desempate usa puntos, diferencia de goles y goles a favor.</p>
+            <div class="calc-champion" id="calcChampion" hidden></div>
+            <p class="page-tip">Haz clic en un jugador de cada llave para elegirlo como ganador y avanzarlo de ronda. Puedes cambiar tu pronóstico en cualquier momento; la llave se recalcula desde octavos hasta la final.</p>
           </section>
         </section>
 

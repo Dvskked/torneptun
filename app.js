@@ -1,5 +1,5 @@
-const STORAGE_KEY = "cb1v1cup-predictions-v1";
-const KNOCKOUT_STORAGE_KEY = "cb1v1cup-knockout-v1";
+const STORAGE_KEY = "cb1v1cup-predictions-v2";
+const KNOCKOUT_STORAGE_KEY = "cb1v1cup-knockout-v2";
 const VIEWS = ["inicio", "grupos", "finales", "calculadora", "enfrentamientos", "equipos"];
 const PAGE_TITLES = {
   inicio: "Inicio",
@@ -25,6 +25,27 @@ const FIXTURES_BY_GROUP = {};
 const FIXTURE_IDS = new Set();
 const KO_MATCH_BY_ID = {};
 
+function roundRobinRounds(size) {
+  const slots = Array.from({ length: size }, (_, index) => index);
+  if (slots.length % 2 === 1) slots.push(-1);
+  const totalRounds = slots.length - 1;
+  const rounds = [];
+
+  for (let round = 0; round < totalRounds; round += 1) {
+    const pairs = [];
+    for (let index = 0; index < slots.length / 2; index += 1) {
+      const first = slots[index];
+      const second = slots[slots.length - 1 - index];
+      if (first === -1 || second === -1) continue;
+      pairs.push(round % 2 === 0 ? [first, second] : [second, first]);
+    }
+    rounds.push(pairs);
+    slots.splice(1, 0, slots.pop());
+  }
+
+  return rounds;
+}
+
 GROUP_ORDER.forEach((group) => {
   PLAYER_BY_GROUP[group] = GROUPS[group].map((player, index) => {
     const enriched = { ...player, group, seed: index + 1, id: `${group}${index + 1}` };
@@ -33,7 +54,7 @@ GROUP_ORDER.forEach((group) => {
     return enriched;
   });
   FIXTURES_BY_GROUP[group] = [];
-  ROUND_ROBIN.forEach((round, roundIndex) => {
+  roundRobinRounds(GROUPS[group].length).forEach((round, roundIndex) => {
     round.forEach((pair, matchIndex) => {
       const fixture = {
         id: `${group}-${roundIndex + 1}-${matchIndex + 1}`,
@@ -48,6 +69,9 @@ GROUP_ORDER.forEach((group) => {
     });
   });
 });
+
+const GROUP_MATCH_TOTAL = FIXTURES.length;
+const THIRD_QUALIFIERS = 10;
 
 KO_ROUNDS.forEach((round) => {
   round.matches.forEach((match) => {
@@ -189,6 +213,55 @@ function buildStandings(group, usePredictions = true) {
   return rows;
 }
 
+function pointsPerGame(row) {
+  return row.pj ? row.pts / row.pj : 0;
+}
+
+function getThirdRanking(getStandings) {
+  const rows = GROUP_ORDER
+    .map((group) => {
+      const third = getStandings(group)[2];
+      return third ? { ...third, group } : null;
+    })
+    .filter(Boolean);
+
+  rows.sort((a, b) =>
+    pointsPerGame(b) - pointsPerGame(a) ||
+    b.dg - a.dg ||
+    b.gf - a.gf ||
+    a.group.localeCompare(b.group)
+  );
+
+  return rows;
+}
+
+function resolveThirdAssignments(getStandings) {
+  const qualified = getThirdRanking(getStandings).slice(0, THIRD_QUALIFIERS);
+  const slotGroups = GROUP_ORDER.slice(0, THIRD_QUALIFIERS);
+  const assigned = new Array(THIRD_QUALIFIERS).fill(null);
+  const used = new Set();
+
+  function assign(index) {
+    if (index === slotGroups.length) return true;
+    for (let candidate = 0; candidate < qualified.length; candidate += 1) {
+      if (used.has(candidate)) continue;
+      if (qualified[candidate].group === slotGroups[index]) continue;
+      used.add(candidate);
+      assigned[index] = qualified[candidate];
+      if (assign(index + 1)) return true;
+      used.delete(candidate);
+      assigned[index] = null;
+    }
+    return false;
+  }
+
+  if (!assign(0)) {
+    qualified.forEach((player, index) => { assigned[index] = player; });
+  }
+
+  return assigned;
+}
+
 function tableMarkup(rows, group, compact = false) {
   return `
     <table class="group-table ${compact ? "calc-table" : ""}" aria-label="Tabla del Grupo ${group}">
@@ -208,7 +281,7 @@ function tableMarkup(rows, group, compact = false) {
       </thead>
       <tbody>
         ${rows.map((player, index) => `
-          <tr class="${index < 2 ? "is-qualified" : ""}">
+          <tr class="${index < 2 ? "is-qualified" : index === 2 ? "is-third-place" : ""}">
             <td class="pos"><span>${index + 1}</span></td>
             <td class="player-cell" title="${esc(player.name)} · ${esc(player.country)}">
               <div class="player-line">
@@ -240,7 +313,7 @@ function renderHomeGroups() {
       <div class="teaser-head">
         <span class="teaser-label">Grupo</span>
         <span class="teaser-letter">${group}</span>
-        <span class="teaser-count">04 jugadores</span>
+        <span class="teaser-count">${String(GROUPS[group].length).padStart(2, "0")} jugadores</span>
       </div>
       <ul class="teaser-list">
         ${GROUPS[group].map((player) => `<li>${flag(player.code, player.country)}<span>${esc(player.name)}</span></li>`).join("")}
@@ -256,14 +329,14 @@ function renderGroups() {
   container.innerHTML = GROUP_ORDER.map((group) => {
     const rows = buildStandings(group, false);
     return `
-      <article class="group-card" id="group-${group}">
+      <article class="group-card" id="group-${group}" style="--accent:${GROUP_COLORS[group]}">
         <header class="group-card-head">
           <span class="group-letter" style="--accent:${GROUP_COLORS[group]}">${group}</span>
           <div>
             <h3>Grupo ${group}</h3>
-            <p>4 jugadores · 6 partidos · una ida</p>
+            <p>${GROUPS[group].length} jugadores · ${FIXTURES_BY_GROUP[group].length} partidos · una ida</p>
           </div>
-          <span class="top-two">Top 2 avanzan</span>
+          <span class="top-two">Top 2 + 3.º</span>
         </header>
         <div class="table-scroll">${tableMarkup(rows, group, false)}</div>
       </article>
@@ -278,22 +351,25 @@ function koMatchSlots(match) {
   ];
 }
 
-function resolveKoSlot(slot, getStandings) {
+function resolveKoSlot(slot, getStandings, thirdAssignments = []) {
   if (slot.type === "group") {
     return getStandings(slot.group)[slot.pos - 1] || null;
+  }
+  if (slot.type === "third") {
+    return thirdAssignments[slot.pos - 1] || null;
   }
   const playerId = knockoutPicks[slot.ref];
   return playerId ? PLAYER_BY_ID[playerId] || null : null;
 }
 
-function pruneKnockoutPicks(getStandings) {
+function pruneKnockoutPicks(getStandings, thirdAssignments) {
   let changed = false;
   KO_ROUNDS.forEach((round) => {
     round.matches.forEach((match) => {
       const pickId = knockoutPicks[match.id];
       if (!pickId) return;
       const participants = koMatchSlots(match)
-        .map((slot) => resolveKoSlot(slot, getStandings))
+        .map((slot) => resolveKoSlot(slot, getStandings, thirdAssignments))
         .filter(Boolean);
       if (!participants.some((player) => player.id === pickId)) {
         delete knockoutPicks[match.id];
@@ -311,13 +387,14 @@ function renderBracket(container, { resolveGroups = false, compact = false, inte
     if (!standingsCache[group]) standingsCache[group] = buildStandings(group, true);
     return standingsCache[group];
   };
+  const thirdAssignments = resolveThirdAssignments(getStandings);
 
-  if (interactive && pruneKnockoutPicks(getStandings)) saveKnockoutPicks();
+  if (interactive && pruneKnockoutPicks(getStandings, thirdAssignments)) saveKnockoutPicks();
 
   const roundMarkup = KO_ROUNDS.map((round, roundIndex) => `
     <section class="bracket-round" data-round="${round.key}">
       <header class="round-head">
-        <span class="round-num">0${roundIndex + 1}</span>
+        <span class="round-num">${String(roundIndex + 1).padStart(2, "0")}</span>
         <h3>${round.label}</h3>
         <span class="round-meta">${round.meta}</span>
       </header>
@@ -325,7 +402,7 @@ function renderBracket(container, { resolveGroups = false, compact = false, inte
         ${round.matches.map((match) => {
           const slots = koMatchSlots(match);
           const participants = interactive
-            ? slots.map((slot) => resolveKoSlot(slot, getStandings))
+            ? slots.map((slot) => resolveKoSlot(slot, getStandings, thirdAssignments))
             : [];
           const canPick = interactive && participants.every(Boolean);
           const pickId = canPick ? knockoutPicks[match.id] || null : null;
@@ -339,7 +416,7 @@ function renderBracket(container, { resolveGroups = false, compact = false, inte
           return `
             <article class="bracket-match ${canPick ? "is-interactive" : ""} ${pickId ? "has-winner" : ""}" data-match-id="${match.id}">
               <div class="match-strip"><span>${match.id}</span><span>${status}</span></div>
-              ${slots.map((slot) => bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive: canPick, pickId, resolveWinners: interactive })).join("")}
+              ${slots.map((slot) => bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive: canPick, pickId, resolveWinners: interactive, thirdAssignments })).join("")}
             </article>
           `;
         }).join("")}
@@ -389,7 +466,7 @@ function bracketTeamMarkup(player, { rank = null, group = null, interactive = fa
   `;
 }
 
-function bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive = false, pickId = null, resolveWinners = false } = {}) {
+function bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive = false, pickId = null, resolveWinners = false, thirdAssignments = [] } = {}) {
   if (slot.type === "group") {
     const accent = GROUP_COLORS[slot.group];
     if (resolveGroups) {
@@ -406,8 +483,22 @@ function bracketSlotMarkup(slot, resolveGroups, getStandings, { interactive = fa
     `;
   }
 
+  if (slot.type === "third") {
+    if (resolveGroups) {
+      const player = thirdAssignments[slot.pos - 1] || null;
+      return bracketTeamMarkup(player, { rank: 3, group: player ? player.group : null, interactive, pickId });
+    }
+    return `
+      <div class="match-team has-tooltip" data-third-tooltip="${slot.pos}" tabindex="0" role="button" aria-label="Ver la tabla de mejores terceros">
+        <span class="slot-rank">3.º</span>
+        <span class="slot-label">Mejor tercero</span>
+        <span class="slot-hint">?</span>
+      </div>
+    `;
+  }
+
   if (resolveWinners) {
-    const player = resolveKoSlot(slot, getStandings);
+    const player = resolveKoSlot(slot, getStandings, thirdAssignments);
     if (player) return bracketTeamMarkup(player, { interactive, pickId });
   }
 
@@ -467,7 +558,7 @@ function drawBracketLines(container) {
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
         path.setAttribute("d", pathData);
         path.setAttribute("fill", "none");
-        path.setAttribute("stroke", "#c8c0af");
+        path.setAttribute("stroke", "#c3c9bc");
         path.setAttribute("stroke-width", "1.15");
         path.setAttribute("stroke-linecap", "round");
         path.setAttribute("stroke-linejoin", "round");
@@ -491,10 +582,10 @@ function renderFixtures() {
   const container = $("#fixtureGroups");
   if (!container) return;
   container.innerHTML = GROUP_ORDER.map((group) => `
-    <section class="fixture-group" data-group="${group}">
+    <section class="fixture-group" data-group="${group}" style="--accent:${GROUP_COLORS[group]}">
       <header class="fixture-group-head">
         <span class="group-letter" style="--accent:${GROUP_COLORS[group]}">${group}</span>
-        <div><h3>Grupo ${group}</h3><p>6 partidos · una sola ida</p></div>
+        <div><h3>Grupo ${group}</h3><p>${FIXTURES_BY_GROUP[group].length} partidos · una sola ida</p></div>
         <span class="fixture-mode">BO1</span>
       </header>
       <div class="fixture-list">
@@ -549,10 +640,11 @@ function renderCalcTabs() {
   const container = $("#calcTabs");
   if (!container) return;
   container.innerHTML = GROUP_ORDER.map((group) => {
+    const total = FIXTURES_BY_GROUP[group].length;
     const complete = FIXTURES_BY_GROUP[group].filter((fixture) => predictions[fixture.id]).length;
     return `
-      <button class="calc-tab ${group === activeGroup ? "is-active" : ""} ${complete === 6 ? "is-complete" : ""}" type="button" role="tab" aria-selected="${group === activeGroup}" data-group="${group}" aria-label="Grupo ${group}, ${complete} de 6 partidos pronosticados">
-        <strong>${group}</strong><span>${complete}/6</span>
+      <button class="calc-tab ${group === activeGroup ? "is-active" : ""} ${complete === total ? "is-complete" : ""}" type="button" role="tab" aria-selected="${group === activeGroup}" data-group="${group}" aria-label="Grupo ${group}, ${complete} de ${total} partidos pronosticados">
+        <strong>${group}</strong><span>${complete}/${total}</span>
       </button>
     `;
   }).join("");
@@ -561,10 +653,11 @@ function renderCalcTabs() {
 function updateCalcTabProgress() {
   $$(".calc-tab", $("#calcTabs")).forEach((button) => {
     const group = button.dataset.group;
+    const total = FIXTURES_BY_GROUP[group].length;
     const complete = FIXTURES_BY_GROUP[group].filter((fixture) => predictions[fixture.id]).length;
-    button.classList.toggle("is-complete", complete === 6);
-    button.querySelector("span").textContent = `${complete}/6`;
-    button.setAttribute("aria-label", `Grupo ${group}, ${complete} de 6 partidos pronosticados`);
+    button.classList.toggle("is-complete", complete === total);
+    button.querySelector("span").textContent = `${complete}/${total}`;
+    button.setAttribute("aria-label", `Grupo ${group}, ${complete} de ${total} partidos pronosticados`);
   });
 }
 
@@ -578,7 +671,7 @@ function renderCalcPanel() {
   badge.textContent = activeGroup;
   badge.style.setProperty("--accent", GROUP_COLORS[activeGroup]);
   title.textContent = `Grupo ${activeGroup}`;
-  progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / 6`;
+  progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
 
   matches.innerHTML = `
     <div class="score-list">
@@ -608,12 +701,70 @@ function renderCalcPanel() {
   `;
 
   renderCalcStandings();
+  renderThirdRanking();
 }
 
 function renderCalcStandings() {
   const container = $("#calcStandings");
   if (!container) return;
   container.innerHTML = tableMarkup(buildStandings(activeGroup, true), activeGroup, true);
+}
+
+function renderThirdRanking() {
+  const container = $("#calcThirds");
+  if (!container) return;
+
+  const standingsCache = {};
+  const getStandings = (group) => {
+    if (!standingsCache[group]) standingsCache[group] = buildStandings(group, true);
+    return standingsCache[group];
+  };
+  const ranking = getThirdRanking(getStandings);
+
+  container.innerHTML = `
+    <header class="third-panel-head">
+      <div>
+        <h2>Mejores terceros</h2>
+        <p>Los 10 primeros avanzan a 16vos · orden por promedio de puntos (PTS/PJ)</p>
+      </div>
+      <span class="third-count">${Math.min(THIRD_QUALIFIERS, ranking.length)} / ${ranking.length}</span>
+    </header>
+    <div class="table-scroll">
+      <table class="group-table third-table" aria-label="Tabla de mejores terceros">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th class="player-head">Jugador</th>
+            <th>Grupo</th>
+            <th>PJ</th>
+            <th>DG</th>
+            <th>PTS</th>
+            <th>PPJ</th>
+            <th class="pts-head">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ranking.map((player, index) => `
+            <tr class="${index < THIRD_QUALIFIERS ? "is-qualified" : "is-eliminated"}">
+              <td class="pos"><span>${index + 1}</span></td>
+              <td class="player-cell" title="${esc(player.name)} · ${esc(player.country)}">
+                <div class="player-line">
+                  ${flag(player.code, player.country)}
+                  <span class="name">${esc(player.name)}</span>
+                </div>
+              </td>
+              <td><span class="third-group-badge" style="--accent:${GROUP_COLORS[player.group]}">${player.group}</span></td>
+              <td>${player.pj}</td>
+              <td class="dg">${formatDiff(player.dg)}</td>
+              <td class="pts">${player.pts}</td>
+              <td>${pointsPerGame(player).toFixed(2)}</td>
+              <td class="third-status">${index < THIRD_QUALIFIERS ? "Clasifica" : "Fuera"}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function renderCalcChampion() {
@@ -652,9 +803,9 @@ function renderProjectedBracket() {
     const done = Object.keys(predictions).length;
     const champion = knockoutPicks.F1 ? PLAYER_BY_ID[knockoutPicks.F1] : null;
     if (champion) {
-      note.textContent = `${done} de 48 marcadores · campeón: ${champion.name}.`;
+      note.textContent = `${done} de ${GROUP_MATCH_TOTAL} marcadores · campeón: ${champion.name}.`;
     } else if (done) {
-      note.textContent = `${done} de 48 marcadores · haz clic en un jugador para avanzarlo de ronda.`;
+      note.textContent = `${done} de ${GROUP_MATCH_TOTAL} marcadores · haz clic en un jugador para avanzarlo de ronda.`;
     } else {
       note.textContent = "Completa los grupos y haz clic en cada cruce para elegir al ganador.";
     }
@@ -788,14 +939,14 @@ function tooltipMarkup(group) {
   return `
     <div class="tt-head">
       <span class="tt-badge" style="--accent:${GROUP_COLORS[group]}">${group}</span>
-      <div><strong>Grupo ${group}</strong><small>4 jugadores · una ida</small></div>
-      <span class="tt-status">Top 2</span>
+      <div><strong>Grupo ${group}</strong><small>${GROUPS[group].length} jugadores · una ida</small></div>
+      <span class="tt-status">Top 2 + 3.º</span>
     </div>
     <table class="tt-table">
       <thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>DG</th><th>PTS</th></tr></thead>
       <tbody>
         ${rows.map((player, index) => `
-          <tr class="${index < 2 ? "is-qualified" : ""}">
+          <tr class="${index < 2 ? "is-qualified" : index === 2 ? "is-third-place" : ""}">
             <td>${index + 1}</td>
             <td>${flag(player.code, player.country)}<span>${esc(player.name)}</span></td>
             <td>${player.pj}</td>
@@ -805,7 +956,38 @@ function tooltipMarkup(group) {
         `).join("")}
       </tbody>
     </table>
-    <div class="tt-foot"><span>Clasifican los 2 primeros</span><span>Toca fuera para cerrar</span></div>
+    <div class="tt-foot"><span>Top 2 + mejores terceros</span><span>Toca fuera para cerrar</span></div>
+  `;
+}
+
+function thirdTooltipMarkup() {
+  const standingsCache = {};
+  const getStandings = (group) => {
+    if (!standingsCache[group]) standingsCache[group] = buildStandings(group, true);
+    return standingsCache[group];
+  };
+  const ranking = getThirdRanking(getStandings);
+  return `
+    <div class="tt-head">
+      <span class="tt-badge tt-badge--third" style="--accent:${GROUP_COLORS.A}">3.º</span>
+      <div><strong>Mejores terceros</strong><small>10 de 11 avanzan · PTS/PJ</small></div>
+      <span class="tt-status">16vos</span>
+    </div>
+    <table class="tt-table">
+      <thead><tr><th>#</th><th>Jugador</th><th>Grupo</th><th>PJ</th><th>PTS</th></tr></thead>
+      <tbody>
+        ${ranking.map((player, index) => `
+          <tr class="${index < THIRD_QUALIFIERS ? "is-qualified" : ""}">
+            <td>${index + 1}</td>
+            <td>${flag(player.code, player.country)}<span>${esc(player.name)}</span></td>
+            <td>${player.group}</td>
+            <td>${player.pj}</td>
+            <td>${player.pts}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+    <div class="tt-foot"><span>Top 10 clasifican</span><span>Toca fuera para cerrar</span></div>
   `;
 }
 
@@ -829,9 +1011,10 @@ function showTooltip(target) {
   const tooltip = $("#groupTooltip");
   if (!tooltip || !target) return;
   const group = target.dataset.groupTooltip;
-  if (!group) return;
+  const third = target.dataset.thirdTooltip;
+  if (!group && !third) return;
   activeTooltipTarget = target;
-  tooltip.innerHTML = tooltipMarkup(group);
+  tooltip.innerHTML = group ? tooltipMarkup(group) : thirdTooltipMarkup();
   tooltip.classList.add("is-visible");
   tooltip.setAttribute("aria-hidden", "false");
   requestAnimationFrame(() => positionTooltip(target));
@@ -847,30 +1030,30 @@ function hideTooltip() {
 
 function setupTooltips() {
   document.addEventListener("pointerover", (event) => {
-    const target = event.target.closest("[data-group-tooltip]");
+    const target = event.target.closest("[data-group-tooltip], [data-third-tooltip]");
     if (!target) return;
     showTooltip(target);
   });
 
   document.addEventListener("pointerout", (event) => {
-    const target = event.target.closest("[data-group-tooltip]");
+    const target = event.target.closest("[data-group-tooltip], [data-third-tooltip]");
     if (!target) return;
     if (target.contains(event.relatedTarget)) return;
     hideTooltip();
   });
 
   document.addEventListener("focusin", (event) => {
-    const target = event.target.closest("[data-group-tooltip]");
+    const target = event.target.closest("[data-group-tooltip], [data-third-tooltip]");
     if (target) showTooltip(target);
   });
 
   document.addEventListener("focusout", (event) => {
-    const target = event.target.closest("[data-group-tooltip]");
+    const target = event.target.closest("[data-group-tooltip], [data-third-tooltip]");
     if (target && target !== document.activeElement) hideTooltip();
   });
 
   document.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-group-tooltip]");
+    const target = event.target.closest("[data-group-tooltip], [data-third-tooltip]");
     if (target) {
       showTooltip(target);
       requestAnimationFrame(() => positionTooltip(target));
@@ -960,11 +1143,12 @@ function setupCalculator() {
 
       savePredictions();
       renderCalcStandings();
+      renderThirdRanking();
       renderProjectedBracket();
       updateCalcTabProgress();
       const progress = $("#calcProgress");
       if (progress) {
-        progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / 6`;
+        progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
       }
     });
   }

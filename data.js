@@ -1,87 +1,126 @@
-const GROUP_ORDER = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const GROUP_ORDER = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 
 const GROUP_COLORS = {
-  A: "#d5ef9e",
-  B: "#f6c6a4",
-  C: "#b9d9f3",
-  D: "#f1dc96",
-  E: "#d4cbed",
-  F: "#f3bdcb",
-  G: "#bce5d1",
-  H: "#eed0ab"
+  A: "#c9f26d",
+  B: "#ffbf9a",
+  C: "#9fd4ff",
+  D: "#ffe08a",
+  E: "#c9b8ff",
+  F: "#ffb1c8",
+  G: "#8fe3c4",
+  H: "#ffc48a",
+  I: "#b6e8a6",
+  J: "#ff9e9e",
+  K: "#aab8ff"
 };
 
 const GROUPS = {
   A: [
+    { name: "Londres", country: "Mónaco", code: "mc" },
     { name: "Paulo1kun #fw1", country: "Costa Rica", code: "cr" },
-    { name: "satan", country: "Chile", code: "cl" },
-    { name: "DILAN,KR", country: "Paraguay", code: "py" },
+    { name: "Angela", country: "Estados Unidos", code: "us" },
     { name: "Mx", country: "Uruguay", code: "uy" }
   ],
   B: [
-    { name: "Junior h", country: "Nigeria", code: "ng" },
-    { name: "Hidan", country: "Afganistán", code: "af" },
-    { name: "mxti.", country: "Francia", code: "fr" },
-    { name: "W'lly", country: "Perú", code: "pe" }
+    { name: "Dross Juega Juegos", country: "Australia", code: "au" },
+    { name: "𝑹ushed", country: "Ecuador", code: "ec" },
+    { name: "°₊·➳❥𝙰𝚕𝚎𝚡𝚒𝚜𝙾𝙿<3", country: "Portugal", code: "pt" },
+    { name: "Junior h", country: "Nigeria", code: "ng" }
   ],
   C: [
-    { name: "𝑹ushed", country: "Ecuador", code: "ec" },
-    { name: "Kibble", country: "Cabo Verde", code: "cv" },
-    { name: "Londres", country: "Mónaco", code: "mc" },
-    { name: "Juanen 寂", country: "Brasil", code: "br" }
-  ],
-  D: [
-    { name: "Emm", country: "España", code: "es" },
-    { name: "Six:(", country: "Kazajistán", code: "kz" },
-    { name: "烤 Pato Macuin", country: "Luxemburgo", code: "lu" },
-    { name: "Nick.,", country: "Eslovaquia", code: "sk" }
-  ],
-  E: [
-    { name: "Napdose", country: "Costa Rica", code: "cr" },
-    { name: "login", country: "Macedonia del Norte", code: "mk" },
-    { name: "Prinxeskyskyskysky.", country: "Colombia", code: "co" },
-    { name: ".d1ck", country: "Bolivia", code: "bo" }
-  ],
-  F: [
-    { name: "minichip", country: "Rusia", code: "ru" },
-    { name: "azel1551", country: "México", code: "mx" },
-    { name: "ʟᴀʟᴋᴋ.", country: "Venezuela", code: "ve" },
-    { name: "°₊·➳❥AlexisOP<3", country: "Portugal", code: "pt" }
-  ],
-  G: [
-    { name: "mattttt", country: "Bulgaria", code: "bg" },
-    { name: "Angela", country: "Estados Unidos", code: "us" },
-    { name: "Anaskaaaa", country: "Haití", code: "ht" },
+    { name: "nizy", country: "Sri Lanka", code: "lk" },
+    { name: "𝑷𝒓𝒙𝒏𝒄𝒆𝒔𝒌𝒚𝒔𝒌𝒚™", country: "Colombia", code: "co" },
+    { name: "lakk", country: "Venezuela", code: "ve" },
     { name: "noctz<", country: "Cuba", code: "cu" }
   ],
-  H: [
-    { name: "v", country: "Alemania", code: "de" },
-    { name: "- Disrupted ႐႐ -", country: "Argentina", code: "ar" },
+  D: [
+    { name: "Piedrahita.", country: "Países Bajos", code: "nl" },
+    { name: "azel1551", country: "México", code: "mx" },
+    { name: "Kibble", country: "Cabo Verde", code: "cv" },
+    { name: "Nick", country: "Eslovaquia", code: "sk" }
+  ],
+  E: [
+    { name: "cold", country: "Croacia", code: "hr" },
     { name: "C | Dsknator", country: "El Salvador", code: "sv" },
-    { name: "dzq,n'}.", country: "Rumania", code: "ro" }
+    { name: "Juanen 寂", country: "Brasil", code: "br" },
+    { name: "mattttt", country: "Bulgaria", code: "bg" }
+  ],
+  F: [
+    { name: "kata", country: "India", code: "in" },
+    { name: "dzq,n'}.", country: "Andorra", code: "ad" },
+    { name: "Six:(", country: "Kazajistán", code: "kz" },
+    { name: "Caesal", country: "Bután", code: "bt" }
+  ],
+  G: [
+    { name: "Anaskaaaa", country: "Haití", code: "ht" },
+    { name: "W'lly", country: "Perú", code: "pe" },
+    { name: "minichip", country: "Rusia", code: "ru" },
+    { name: "fr", country: "Corea del Sur", code: "kr" }
+  ],
+  H: [
+    { name: "signal", country: "Japón", code: "jp" },
+    { name: "47cash4pain", country: "Afganistán", code: "af" },
+    { name: "DILAN,KR", country: "Paraguay", code: "py" },
+    { name: "Acabada", country: "Serbia", code: "rs" }
+  ],
+  I: [
+    { name: "mxti.", country: "Francia", code: "fr" },
+    { name: "Napdose", country: "Costa Rica", code: "cr" },
+    { name: "login", country: "Macedonia del Norte", code: "mk" },
+    { name: "raz.", country: "Turquía", code: "tr" }
+  ],
+  J: [
+    { name: "satan", country: "Chile", code: "cl" },
+    { name: "v", country: "Alemania", code: "de" },
+    { name: "烤 Pato Macuin", country: "Luxemburgo", code: "lu" },
+    { name: "charles", country: "Inglaterra", code: "gb-eng" }
+  ],
+  K: [
+    { name: "vape", country: "República Dominicana", code: "do" },
+    { name: "Disrupted łł -", country: "Argentina", code: "ar" },
+    { name: ".d1ck", country: "Bolivia", code: "bo" },
+    { name: "setember", country: "China", code: "cn" },
+    { name: "2hollis", country: "Italia", code: "it" }
   ]
 };
 
-const ROUND_ROBIN = [
-  [[0, 3], [1, 2]],
-  [[0, 2], [3, 1]],
-  [[0, 1], [2, 3]]
-];
-
 const KO_ROUNDS = [
+  {
+    key: "dieciseisavos",
+    label: "16vos de final",
+    meta: "16 partidos",
+    matches: [
+      { id: "D01", slots: [{ type: "group", group: "A", pos: 1 }, { type: "third", pos: 1 }] },
+      { id: "D02", slots: [{ type: "group", group: "B", pos: 1 }, { type: "third", pos: 2 }] },
+      { id: "D03", slots: [{ type: "group", group: "C", pos: 1 }, { type: "third", pos: 3 }] },
+      { id: "D04", slots: [{ type: "group", group: "D", pos: 1 }, { type: "third", pos: 4 }] },
+      { id: "D05", slots: [{ type: "group", group: "E", pos: 1 }, { type: "third", pos: 5 }] },
+      { id: "D06", slots: [{ type: "group", group: "F", pos: 1 }, { type: "third", pos: 6 }] },
+      { id: "D07", slots: [{ type: "group", group: "G", pos: 1 }, { type: "third", pos: 7 }] },
+      { id: "D08", slots: [{ type: "group", group: "H", pos: 1 }, { type: "third", pos: 8 }] },
+      { id: "D09", slots: [{ type: "group", group: "I", pos: 1 }, { type: "third", pos: 9 }] },
+      { id: "D10", slots: [{ type: "group", group: "J", pos: 1 }, { type: "third", pos: 10 }] },
+      { id: "D11", slots: [{ type: "group", group: "K", pos: 1 }, { type: "group", group: "A", pos: 2 }] },
+      { id: "D12", slots: [{ type: "group", group: "B", pos: 2 }, { type: "group", group: "C", pos: 2 }] },
+      { id: "D13", slots: [{ type: "group", group: "D", pos: 2 }, { type: "group", group: "E", pos: 2 }] },
+      { id: "D14", slots: [{ type: "group", group: "F", pos: 2 }, { type: "group", group: "G", pos: 2 }] },
+      { id: "D15", slots: [{ type: "group", group: "H", pos: 2 }, { type: "group", group: "I", pos: 2 }] },
+      { id: "D16", slots: [{ type: "group", group: "J", pos: 2 }, { type: "group", group: "K", pos: 2 }] }
+    ]
+  },
   {
     key: "octavos",
     label: "Octavos",
     meta: "8 partidos",
     matches: [
-      { id: "O1", slots: [{ type: "group", group: "A", pos: 1 }, { type: "group", group: "B", pos: 2 }] },
-      { id: "O2", slots: [{ type: "group", group: "C", pos: 1 }, { type: "group", group: "D", pos: 2 }] },
-      { id: "O3", slots: [{ type: "group", group: "E", pos: 1 }, { type: "group", group: "F", pos: 2 }] },
-      { id: "O4", slots: [{ type: "group", group: "G", pos: 1 }, { type: "group", group: "H", pos: 2 }] },
-      { id: "O5", slots: [{ type: "group", group: "B", pos: 1 }, { type: "group", group: "A", pos: 2 }] },
-      { id: "O6", slots: [{ type: "group", group: "D", pos: 1 }, { type: "group", group: "C", pos: 2 }] },
-      { id: "O7", slots: [{ type: "group", group: "F", pos: 1 }, { type: "group", group: "E", pos: 2 }] },
-      { id: "O8", slots: [{ type: "group", group: "H", pos: 1 }, { type: "group", group: "G", pos: 2 }] }
+      { id: "O1", from: ["D01", "D02"] },
+      { id: "O2", from: ["D03", "D04"] },
+      { id: "O3", from: ["D05", "D06"] },
+      { id: "O4", from: ["D07", "D08"] },
+      { id: "O5", from: ["D09", "D10"] },
+      { id: "O6", from: ["D11", "D12"] },
+      { id: "O7", from: ["D13", "D14"] },
+      { id: "O8", from: ["D15", "D16"] }
     ]
   },
   {

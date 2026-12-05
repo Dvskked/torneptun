@@ -29,7 +29,7 @@ const GROUPS = {
   ],
   C: [
     { name: "nizy", country: "Sri Lanka", code: "lk" },
-    { name: "𝑷𝒓𝒙𝒏𝒄𝒆𝒔𝒌𝒚𝒔𝒌𝒚™", country: "Colombia", code: "co" },
+    { name: "Rice", country: "Colombia", code: "co" },
     { name: "lakk", country: "Venezuela", code: "ve" },
     { name: "noctz<", country: "Cuba", code: "cu" }
   ],
@@ -53,7 +53,7 @@ const GROUPS = {
   ],
   G: [
     { name: "Anaskaaaa", country: "Haití", code: "ht" },
-    { name: "W'lly", country: "Perú", code: "pe" },
+    { name: "Polo", country: "Perú", code: "pe" },
     { name: "minichip", country: "Rusia", code: "ru" },
     { name: "fr", country: "Corea del Sur", code: "kr" }
   ],
@@ -85,7 +85,7 @@ const GROUPS = {
 };
 
 // Resultados oficiales de la fase de grupos cargados hasta la fecha.
-// Alias usados en los reportes: rice = Prxncekysky, polo = W'lly, feee = Napdose.
+// Alias usado en los reportes: feee = Napdose.
 // `wo`: victoria por walkover, el marcador se registra 3-0.
 // `doubleWo`: doble walkover, nadie suma puntos ni goles.
 const RESULTS = {

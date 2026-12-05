@@ -84,6 +84,29 @@ const GROUPS = {
   ]
 };
 
+// Resultados oficiales de la fase de grupos cargados hasta la fecha.
+// Alias usados en los reportes: rice = Prxncekysky, polo = W'lly, feee = Napdose.
+// `wo`: victoria por walkover, el marcador se registra 3-0.
+// `doubleWo`: doble walkover, nadie suma puntos ni goles.
+const RESULTS = {
+  "A-1-2": { home: 0, away: 0, doubleWo: true },
+  "B-1-1": { home: 6, away: 4 },
+  "B-1-2": { home: 3, away: 0, wo: true },
+  "C-1-1": { home: 3, away: 5 },
+  "C-1-2": { home: 3, away: 0, wo: true },
+  "D-1-2": { home: 3, away: 0, wo: true },
+  "E-1-1": { home: 4, away: 2 },
+  "E-1-2": { home: 0, away: 3 },
+  "F-1-1": { home: 1, away: 13 },
+  "F-1-2": { home: 3, away: 0, wo: true },
+  "G-1-1": { home: 2, away: 9 },
+  "G-1-2": { home: 5, away: 3 },
+  "H-1-1": { home: 0, away: 3, wo: true },
+  "H-1-2": { home: 0, away: 0, doubleWo: true },
+  "I-1-1": { home: 4, away: 3 },
+  "I-1-2": { home: 2, away: 17 }
+};
+
 const KO_ROUNDS = [
   {
     key: "dieciseisavos",

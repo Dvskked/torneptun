@@ -209,7 +209,7 @@
           </header>
           <div class="section-toolbar">
             <div class="legend"><span class="legend-swatch"></span> Zona de clasificación · Top 2 + mejores terceros</div>
-            <span>Tabla inicial por sorteo · Sin resultados cargados</span>
+            <span>Resultados oficiales · WO 3-0 · doble WO sin puntos</span>
           </div>
           <div class="groups-grid" id="groupsGrid"></div>
           <p class="page-tip">Para proyectar resultados y mover las posiciones, abre la <a href="#calculadora">calculadora</a>.</p>
@@ -243,7 +243,7 @@
             <div>
               <span class="eyebrow">Simulador</span>
               <h1>Calculadora</h1>
-              <p>Escribe cómo crees que terminará cada partido. La tabla, los mejores terceros y la llave se actualizan al instante. Después, haz clic en los cruces para elegir a los ganadores hasta la final. Tus pronósticos se guardan en este dispositivo.</p>
+              <p>Los partidos ya jugados aparecen con su resultado oficial bloqueado. Escribe cómo crees que terminarán los que faltan: la tabla, los mejores terceros y la llave se actualizan al instante. Después, haz clic en los cruces para elegir a los ganadores hasta la final. Tus pronósticos se guardan en este dispositivo.</p>
             </div>
             <div class="save-note"><span class="status-dot"></span> Guardado local</div>
           </header>
@@ -251,7 +251,7 @@
             <div class="calc-tabs" id="calcTabs" role="tablist" aria-label="Elegir grupo"></div>
             <div class="calc-actions">
               <button class="btn btn-small btn-soft" id="simulateGroup" type="button">Simular grupo</button>
-              <button class="btn btn-small btn-ghost" id="clearPredictions" type="button">Borrar todo</button>
+              <button class="btn btn-small btn-ghost" id="clearPredictions" type="button">Borrar pronósticos</button>
             </div>
           </div>
           <div class="calc-grid">
@@ -289,9 +289,9 @@
         <section class="view" data-view="enfrentamientos" id="view-enfrentamientos">
           <header class="page-heading">
             <div>
-              <span class="eyebrow">Fixture</span>
+              <span class="eyebrow">Fixture y resultados</span>
               <h1>Enfrentamientos</h1>
-              <p>El calendario completo de la fase de grupos. Una sola ida por cruce: de tres a cinco jornadas, 70 partidos de grupos y 32 boletos a 16vos en juego.</p>
+              <p>El calendario completo de la fase de grupos ya con los resultados oficiales cargados. Una sola ida por cruce: de tres a cinco jornadas, 70 partidos de grupos y 32 boletos a 16vos en juego.</p>
             </div>
             <div class="page-meta">
               <div class="meta-box"><strong>70</strong><span>Partidos</span></div>
@@ -301,7 +301,7 @@
           </header>
           <div class="filter-row">
             <div class="filter-tabs" id="fixtureFilters" role="tablist" aria-label="Filtrar fixture por grupo"></div>
-            <span class="filter-note">Selecciona un grupo para filtrar</span>
+            <span class="filter-note" id="fixtureNote">Selecciona un grupo para filtrar</span>
           </div>
           <div class="fixture-groups" id="fixtureGroups"></div>
         </section>

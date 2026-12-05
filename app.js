@@ -87,6 +87,31 @@ let activeTeamFilter = "all";
 let pendingGroup = null;
 let activeTooltipTarget = null;
 
+function officialResult(fixture) {
+  return RESULTS[fixture.id] || null;
+}
+
+function resultFor(fixture, includePredictions = true) {
+  if (RESULTS[fixture.id]) return RESULTS[fixture.id];
+  return includePredictions ? predictions[fixture.id] || null : null;
+}
+
+function officialMatches(group) {
+  return FIXTURES_BY_GROUP[group].filter((fixture) => officialResult(fixture)).length;
+}
+
+function totalOfficialMatches() {
+  return FIXTURES.filter((fixture) => officialResult(fixture)).length;
+}
+
+function completedMatches(group) {
+  return FIXTURES_BY_GROUP[group].filter((fixture) => resultFor(fixture)).length;
+}
+
+function totalCompletedMatches() {
+  return FIXTURES.filter((fixture) => resultFor(fixture)).length;
+}
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
@@ -176,37 +201,43 @@ function buildStandings(group, usePredictions = true) {
     pj: 0, pg: 0, pe: 0, pp: 0, gf: 0, gc: 0, dg: 0, pts: 0
   }));
 
-  if (usePredictions) {
-    FIXTURES_BY_GROUP[group].forEach((fixture) => {
-      const score = predictions[fixture.id];
-      if (!score) return;
-      const home = rows.find((row) => row.id === fixture.home.id);
-      const away = rows.find((row) => row.id === fixture.away.id);
-      if (!home || !away) return;
+  FIXTURES_BY_GROUP[group].forEach((fixture) => {
+    const score = resultFor(fixture, usePredictions);
+    if (!score) return;
+    const home = rows.find((row) => row.id === fixture.home.id);
+    const away = rows.find((row) => row.id === fixture.away.id);
+    if (!home || !away) return;
 
-      home.pj += 1;
-      away.pj += 1;
-      home.gf += score.home;
-      home.gc += score.away;
-      away.gf += score.away;
-      away.gc += score.home;
+    home.pj += 1;
+    away.pj += 1;
 
-      if (score.home > score.away) {
-        home.pg += 1;
-        away.pp += 1;
-        home.pts += 3;
-      } else if (score.home < score.away) {
-        away.pg += 1;
-        home.pp += 1;
-        away.pts += 3;
-      } else {
-        home.pe += 1;
-        away.pe += 1;
-        home.pts += 1;
-        away.pts += 1;
-      }
-    });
-  }
+    if (score.doubleWo) {
+      // Doble walkover: ambos pierden, nadie suma puntos ni goles.
+      home.pp += 1;
+      away.pp += 1;
+      return;
+    }
+
+    home.gf += score.home;
+    home.gc += score.away;
+    away.gf += score.away;
+    away.gc += score.home;
+
+    if (score.home > score.away) {
+      home.pg += 1;
+      away.pp += 1;
+      home.pts += 3;
+    } else if (score.home < score.away) {
+      away.pg += 1;
+      home.pp += 1;
+      away.pts += 3;
+    } else {
+      home.pe += 1;
+      away.pe += 1;
+      home.pts += 1;
+      away.pts += 1;
+    }
+  });
 
   rows.forEach((row) => { row.dg = row.gf - row.gc; });
   rows.sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || a.seed - b.seed);
@@ -328,13 +359,14 @@ function renderGroups() {
   if (!container) return;
   container.innerHTML = GROUP_ORDER.map((group) => {
     const rows = buildStandings(group, false);
+    const played = officialMatches(group);
     return `
       <article class="group-card" id="group-${group}" style="--accent:${GROUP_COLORS[group]}">
         <header class="group-card-head">
           <span class="group-letter" style="--accent:${GROUP_COLORS[group]}">${group}</span>
           <div>
             <h3>Grupo ${group}</h3>
-            <p>${GROUPS[group].length} jugadores · ${FIXTURES_BY_GROUP[group].length} partidos · una ida</p>
+            <p>${GROUPS[group].length} jugadores · ${played}/${FIXTURES_BY_GROUP[group].length} jugados</p>
           </div>
           <span class="top-two">Top 2 + 3.º</span>
         </header>
@@ -578,34 +610,61 @@ function renderFixtureFilters() {
   `).join("");
 }
 
+function fixtureRowMarkup(fixture) {
+  const result = officialResult(fixture);
+  const homeWin = Boolean(result && !result.doubleWo && result.home > result.away);
+  const awayWin = Boolean(result && !result.doubleWo && result.away > result.home);
+  const tag = result ? (result.doubleWo ? "Doble WO" : result.wo ? "WO" : "") : "";
+  const title = result
+    ? result.doubleWo
+      ? "Doble walkover: ningún jugador suma puntos"
+      : result.wo
+        ? "Victoria por walkover"
+        : "Resultado final"
+    : "";
+
+  return `
+    <div class="fixture-row ${result ? "is-played" : ""}">
+      <span class="fixture-meta"><span>J${fixture.round}</span><strong>${result ? "Final" : "Ida"}</strong></span>
+      <div class="fixture-team home ${homeWin ? "is-winner" : ""}">
+        <span class="name" title="${esc(fixture.home.name)}">${esc(fixture.home.name)}</span>
+        ${flag(fixture.home.code, fixture.home.country)}
+      </div>
+      ${result
+        ? `<span class="fixture-score ${result.doubleWo ? "is-double" : ""}" title="${title}">
+             <span class="score-line"><b class="${homeWin ? "is-winner" : ""}">${result.home}</b><i>–</i><b class="${awayWin ? "is-winner" : ""}">${result.away}</b></span>
+             ${tag ? `<em>${tag}</em>` : ""}
+           </span>`
+        : `<span class="fixture-vs">VS</span>`}
+      <div class="fixture-team away ${awayWin ? "is-winner" : ""}">
+        ${flag(fixture.away.code, fixture.away.country)}
+        <span class="name" title="${esc(fixture.away.name)}">${esc(fixture.away.name)}</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderFixtures() {
   const container = $("#fixtureGroups");
   if (!container) return;
-  container.innerHTML = GROUP_ORDER.map((group) => `
-    <section class="fixture-group" data-group="${group}" style="--accent:${GROUP_COLORS[group]}">
-      <header class="fixture-group-head">
-        <span class="group-letter" style="--accent:${GROUP_COLORS[group]}">${group}</span>
-        <div><h3>Grupo ${group}</h3><p>${FIXTURES_BY_GROUP[group].length} partidos · una sola ida</p></div>
-        <span class="fixture-mode">BO1</span>
-      </header>
-      <div class="fixture-list">
-        ${FIXTURES_BY_GROUP[group].map((fixture) => `
-          <div class="fixture-row">
-            <span class="fixture-meta"><span>J${fixture.round}</span><strong>Ida</strong></span>
-            <div class="fixture-team home">
-              <span class="name" title="${esc(fixture.home.name)}">${esc(fixture.home.name)}</span>
-              ${flag(fixture.home.code, fixture.home.country)}
-            </div>
-            <span class="fixture-vs">VS</span>
-            <div class="fixture-team away">
-              ${flag(fixture.away.code, fixture.away.country)}
-              <span class="name" title="${esc(fixture.away.name)}">${esc(fixture.away.name)}</span>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    </section>
-  `).join("");
+  container.innerHTML = GROUP_ORDER.map((group) => {
+    const played = officialMatches(group);
+    return `
+      <section class="fixture-group" data-group="${group}" style="--accent:${GROUP_COLORS[group]}">
+        <header class="fixture-group-head">
+          <span class="group-letter" style="--accent:${GROUP_COLORS[group]}">${group}</span>
+          <div><h3>Grupo ${group}</h3><p>${played} de ${FIXTURES_BY_GROUP[group].length} resultados</p></div>
+          <span class="fixture-mode">BO1</span>
+        </header>
+        <div class="fixture-list">
+          ${FIXTURES_BY_GROUP[group].map(fixtureRowMarkup).join("")}
+        </div>
+      </section>
+    `;
+  }).join("");
+
+  const note = $("#fixtureNote");
+  if (note) note.textContent = `${totalOfficialMatches()} de ${GROUP_MATCH_TOTAL} resultados · selecciona un grupo`;
 }
 
 function renderTeamFilters() {
@@ -641,9 +700,9 @@ function renderCalcTabs() {
   if (!container) return;
   container.innerHTML = GROUP_ORDER.map((group) => {
     const total = FIXTURES_BY_GROUP[group].length;
-    const complete = FIXTURES_BY_GROUP[group].filter((fixture) => predictions[fixture.id]).length;
+    const complete = completedMatches(group);
     return `
-      <button class="calc-tab ${group === activeGroup ? "is-active" : ""} ${complete === total ? "is-complete" : ""}" type="button" role="tab" aria-selected="${group === activeGroup}" data-group="${group}" aria-label="Grupo ${group}, ${complete} de ${total} partidos pronosticados">
+      <button class="calc-tab ${group === activeGroup ? "is-active" : ""} ${complete === total ? "is-complete" : ""}" type="button" role="tab" aria-selected="${group === activeGroup}" data-group="${group}" aria-label="Grupo ${group}, ${complete} de ${total} partidos con marcador">
         <strong>${group}</strong><span>${complete}/${total}</span>
       </button>
     `;
@@ -654,10 +713,10 @@ function updateCalcTabProgress() {
   $$(".calc-tab", $("#calcTabs")).forEach((button) => {
     const group = button.dataset.group;
     const total = FIXTURES_BY_GROUP[group].length;
-    const complete = FIXTURES_BY_GROUP[group].filter((fixture) => predictions[fixture.id]).length;
+    const complete = completedMatches(group);
     button.classList.toggle("is-complete", complete === total);
     button.querySelector("span").textContent = `${complete}/${total}`;
-    button.setAttribute("aria-label", `Grupo ${group}, ${complete} de ${total} partidos pronosticados`);
+    button.setAttribute("aria-label", `Grupo ${group}, ${complete} de ${total} partidos con marcador`);
   });
 }
 
@@ -668,26 +727,37 @@ function renderCalcPanel() {
   const progress = $("#calcProgress");
   if (!badge || !title || !matches || !progress) return;
 
+  const lockedCount = FIXTURES_BY_GROUP[activeGroup].filter((fixture) => officialResult(fixture)).length;
   badge.textContent = activeGroup;
   badge.style.setProperty("--accent", GROUP_COLORS[activeGroup]);
   title.textContent = `Grupo ${activeGroup}`;
-  progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
+  progress.textContent = `${completedMatches(activeGroup)} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
 
   matches.innerHTML = `
     <div class="score-list">
       ${FIXTURES_BY_GROUP[activeGroup].map((fixture) => {
-        const score = predictions[fixture.id];
+        const result = officialResult(fixture);
+        const score = result || predictions[fixture.id];
+        const locked = Boolean(result);
+        const tag = result ? (result.doubleWo ? "D.WO" : result.wo ? "WO" : "Final") : "";
+        const resultTitle = result
+          ? result.doubleWo
+            ? "Doble walkover: ningún jugador suma puntos"
+            : result.wo
+              ? "Victoria por walkover"
+              : "Resultado oficial"
+          : "";
         return `
-          <div class="score-row" data-fixture-id="${fixture.id}">
-            <span class="score-meta">J${fixture.round}</span>
+          <div class="score-row ${locked ? "is-locked" : ""}" data-fixture-id="${fixture.id}">
+            <span class="score-meta"><span>J${fixture.round}</span>${tag ? `<em title="${resultTitle}">${tag}</em>` : ""}</span>
             <div class="score-team home">
               <span class="name" title="${esc(fixture.home.name)}">${esc(fixture.home.name)}</span>
               ${flag(fixture.home.code, fixture.home.country)}
             </div>
             <div class="score-inputs">
-              <input class="score-input" type="number" inputmode="numeric" min="0" max="99" placeholder="–" value="${score ? score.home : ""}" data-side="home" aria-label="Goles de ${esc(fixture.home.name)}">
+              <input class="score-input" type="number" inputmode="numeric" min="0" max="99" placeholder="–" value="${score ? score.home : ""}" data-side="home" aria-label="Goles de ${esc(fixture.home.name)}" ${locked ? "disabled" : ""}>
               <span class="colon">:</span>
-              <input class="score-input" type="number" inputmode="numeric" min="0" max="99" placeholder="–" value="${score ? score.away : ""}" data-side="away" aria-label="Goles de ${esc(fixture.away.name)}">
+              <input class="score-input" type="number" inputmode="numeric" min="0" max="99" placeholder="–" value="${score ? score.away : ""}" data-side="away" aria-label="Goles de ${esc(fixture.away.name)}" ${locked ? "disabled" : ""}>
             </div>
             <div class="score-team away">
               ${flag(fixture.away.code, fixture.away.country)}
@@ -696,7 +766,7 @@ function renderCalcPanel() {
           </div>
         `;
       }).join("")}
-      <p class="score-help">Escribe los goles de cada lado. La tabla y la llave se recalculan automáticamente.</p>
+      <p class="score-help">${lockedCount ? `${lockedCount} ${lockedCount === 1 ? "resultado oficial cargado" : "resultados oficiales cargados"}. ` : ""}Escribe los goles de los partidos que faltan. La tabla y la llave se recalculan automáticamente.</p>
     </div>
   `;
 
@@ -800,7 +870,7 @@ function renderProjectedBracket() {
   renderCalcChampion();
 
   if (note) {
-    const done = Object.keys(predictions).length;
+    const done = totalCompletedMatches();
     const champion = knockoutPicks.F1 ? PLAYER_BY_ID[knockoutPicks.F1] : null;
     if (champion) {
       note.textContent = `${done} de ${GROUP_MATCH_TOTAL} marcadores · campeón: ${champion.name}.`;
@@ -963,7 +1033,7 @@ function tooltipMarkup(group) {
 function thirdTooltipMarkup() {
   const standingsCache = {};
   const getStandings = (group) => {
-    if (!standingsCache[group]) standingsCache[group] = buildStandings(group, true);
+    if (!standingsCache[group]) standingsCache[group] = buildStandings(group, false);
     return standingsCache[group];
   };
   const ranking = getThirdRanking(getStandings);
@@ -1127,6 +1197,7 @@ function setupCalculator() {
       const row = input.closest(".score-row");
       if (!row) return;
       const id = row.dataset.fixtureId;
+      if (RESULTS[id]) return;
       const homeInput = row.querySelector('[data-side="home"]');
       const awayInput = row.querySelector('[data-side="away"]');
       const homeRaw = homeInput.value.trim();
@@ -1148,7 +1219,7 @@ function setupCalculator() {
       updateCalcTabProgress();
       const progress = $("#calcProgress");
       if (progress) {
-        progress.textContent = `${FIXTURES_BY_GROUP[activeGroup].filter((fixture) => predictions[fixture.id]).length} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
+        progress.textContent = `${completedMatches(activeGroup)} / ${FIXTURES_BY_GROUP[activeGroup].length}`;
       }
     });
   }
@@ -1156,6 +1227,7 @@ function setupCalculator() {
   if (simulate) {
     simulate.addEventListener("click", () => {
       FIXTURES_BY_GROUP[activeGroup].forEach((fixture) => {
+        if (RESULTS[fixture.id]) return;
         predictions[fixture.id] = {
           home: Math.floor(Math.random() * 5),
           away: Math.floor(Math.random() * 5)

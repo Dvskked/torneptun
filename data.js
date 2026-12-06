@@ -89,6 +89,7 @@ const GROUPS = {
 // `wo`: victoria por walkover, el marcador se registra 3-0.
 // `doubleWo`: doble walkover, nadie suma puntos ni goles.
 const RESULTS = {
+  "A-1-1": { home: 8, away: 1 },
   "A-1-2": { home: 0, away: 0, doubleWo: true },
   "B-1-1": { home: 6, away: 4 },
   "B-1-2": { home: 3, away: 0, wo: true },
@@ -104,7 +105,9 @@ const RESULTS = {
   "H-1-1": { home: 0, away: 3, wo: true },
   "H-1-2": { home: 0, away: 0, doubleWo: true },
   "I-1-1": { home: 4, away: 3 },
-  "I-1-2": { home: 2, away: 17 }
+  "I-1-2": { home: 2, away: 17 },
+  "J-1-2": { home: 3, away: 0, wo: true },
+  "K-1-2": { home: 6, away: 8 }
 };
 
 const KO_ROUNDS = [

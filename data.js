@@ -91,10 +91,12 @@ const GROUPS = {
 const RESULTS = {
   "A-1-1": { home: 8, away: 1 },
   "A-1-2": { home: 0, away: 0, doubleWo: true },
+  "A-2-1": { home: 0, away: 3, wo: true },
   "B-1-1": { home: 6, away: 4 },
   "B-1-2": { home: 3, away: 0, wo: true },
   "C-1-1": { home: 3, away: 5 },
   "C-1-2": { home: 3, away: 0, wo: true },
+  "D-1-1": { home: 7, away: 5 },
   "D-1-2": { home: 3, away: 0, wo: true },
   "E-1-1": { home: 4, away: 2 },
   "E-1-2": { home: 0, away: 3 },
@@ -106,8 +108,11 @@ const RESULTS = {
   "H-1-2": { home: 0, away: 0, doubleWo: true },
   "I-1-1": { home: 4, away: 3 },
   "I-1-2": { home: 2, away: 17 },
+  "J-1-1": { home: 0, away: 3, wo: true },
   "J-1-2": { home: 3, away: 0, wo: true },
-  "K-1-2": { home: 6, away: 8 }
+  "K-1-1": { home: 4, away: 7 },
+  "K-1-2": { home: 6, away: 8 },
+  "K-2-1": { home: 7, away: 4 }
 };
 
 const KO_ROUNDS = [

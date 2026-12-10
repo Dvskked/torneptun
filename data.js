@@ -111,6 +111,8 @@ const RESULTS = {
   "D-3-2": { home: 0, away: 3, wo: true },
   "E-1-1": { home: 4, away: 2 },
   "E-1-2": { home: 0, away: 3 },
+  "E-2-1": { home: 3, away: 0, wo: true },
+  "E-2-2": { home: 3, away: 9 },
   "F-1-1": { home: 1, away: 13 },
   "F-1-2": { home: 3, away: 0, wo: true },
   "F-2-2": { home: 4, away: 9 },
